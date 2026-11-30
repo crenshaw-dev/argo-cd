@@ -13,6 +13,7 @@ import {Spinner} from './shared/components';
 import {VersionPanel} from './shared/components/version-info/version-info-panel';
 import {AuthSettingsCtx, Provider} from './shared/context';
 import {newQueryClient} from './shared/query-client';
+import {settingsQueries, versionQueries} from './shared/queries';
 import {services} from './shared/services';
 import requests from './shared/services/requests';
 import {hashCode, isSSOConfigured} from './shared/utils';
@@ -234,6 +235,11 @@ export class App extends React.Component<
             }
             history.replace(`/login?return_url=${encodeURIComponent(location.href)}`);
         }
+
+        // Seed the query cache with what was just loaded: <Banner> wraps every route and renders nothing until it has
+        // the settings, and the sidebar shows the version, so without this each page waits on a second round trip.
+        this.queryClient.setQueryData(settingsQueries.get().queryKey, authSettings);
+        this.queryClient.setQueryData(versionQueries.get().queryKey, versionInfo);
 
         // Remove the Resources item from the navigation if the resource view is disabled.
         this.navItems = this.navItems.filter(item => item.path !== '/resources' || authSettings.resourceViewEnabled);

@@ -1,18 +1,33 @@
 import * as React from 'react';
-import {act, render} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 import {services} from './shared/services';
 import {App} from './app';
 
-jest.mock('./shared/services', () => ({
-    services: {
-        viewPreferences: {init: jest.fn(), getPreferences: jest.fn(() => ({subscribe: jest.fn(() => ({unsubscribe: jest.fn()}))}))},
-        version: {version: jest.fn(() => Promise.resolve({Version: 'v0.0.0'}))},
-        extensions: {addEventListener: jest.fn()},
-        authService: {settings: jest.fn()},
-        users: {get: jest.fn()}
-    }
+jest.mock('./shared/services', () => {
+    // one object: useViewPreferences reads it through useSyncExternalStore, which needs a stable snapshot
+    const prefs = {theme: 'light'};
+    return {
+        services: {
+            viewPreferences: {
+                init: jest.fn(),
+                getPreferences: jest.fn(() => jest.requireActual('rxjs').of(prefs)),
+                getCurrentPreferences: jest.fn(() => prefs)
+            },
+            version: {version: jest.fn(() => Promise.resolve({Version: 'v0.0.0'}))},
+            extensions: {addEventListener: jest.fn()},
+            authService: {settings: jest.fn()},
+            users: {get: jest.fn()}
+        }
+    };
+});
+
+// The landing route lazily imports the applications page, which pulls in lodash-es (ESM-only) and many heavy deps.
+// These tests only cover the app bootstrap, so stub the page.
+jest.mock('./applications', () => ({
+    __esModule: true,
+    default: {component: () => null}
 }));
 
 jest.mock('./shared/services/requests', () => ({
@@ -69,5 +84,18 @@ describe('App bootstrap', () => {
         await renderApp();
 
         expect(window.localStorage.getItem(pausedKey)).toBe('0');
+    });
+
+    it('renders the page with the settings it bootstrapped with, without waiting on a second request', async () => {
+        jest.mocked(services.users.get).mockResolvedValue({loggedIn: true, username: 'admin', iss: 'argocd', groups: []});
+        // the bootstrap gets the settings; any later request never answers
+        jest.mocked(services.authService.settings)
+            .mockReset()
+            .mockResolvedValueOnce({help: {}, uiBannerContent: 'Maintenance tonight', uiBannerPermanent: true} as any)
+            .mockReturnValue(new Promise(() => {}));
+
+        await renderApp();
+
+        expect(await screen.findByText('Maintenance tonight')).toBeInTheDocument();
     });
 });
