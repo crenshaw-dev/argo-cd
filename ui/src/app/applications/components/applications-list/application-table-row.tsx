@@ -1,7 +1,6 @@
 import {Tooltip} from 'argo-ui';
 import * as React from 'react';
-import Moment from 'react-moment';
-import {ActionMenu, Cluster} from '../../../shared/components';
+import {ActionMenu, Cluster, FromNow} from '../../../shared/components';
 import {AuthSettingsCtx, ContextApis} from '../../../shared/context';
 import * as models from '../../../shared/models';
 import {NoticeIcon} from '../application-notice/notice-icon';
@@ -84,9 +83,7 @@ export const ApplicationTableRow = ({app, selected, pref, ctx, syncApplication, 
                                             <>
                                                 {appDisplayName}
                                                 <br />
-                                                <Moment fromNow={true} ago={true}>
-                                                    {app.metadata.creationTimestamp}
-                                                </Moment>
+                                                <FromNow date={app.metadata.creationTimestamp} withoutSuffix={true} />
                                             </>
                                         }>
                                         <a className='applications-list__table-row-name' href={appLink.href} onClick={appLink.onClick} tabIndex={-1}>

@@ -4,7 +4,7 @@ import classNames from 'classnames';
 import * as models from '../../../shared/models';
 import {ResourceIcon} from '../resource-icon';
 import {ResourceLabel} from '../resource-label';
-import {ActionMenuButton, EditablePanel} from '../../../shared/components';
+import {ActionMenuButton, EditablePanel, FromNow} from '../../../shared/components';
 import {
     ComparisonStatusIcon,
     HealthStatusIcon,
@@ -18,7 +18,6 @@ import {
 } from '../utils';
 import {AppDetailsPreferences} from '../../../shared/services';
 import {Consumer} from '../../../shared/context';
-import Moment from 'react-moment';
 import {format} from 'date-fns';
 import {ResourceNode} from '../../../shared/models';
 import {isValidManagedByURL} from '../../../shared/utils';
@@ -213,9 +212,7 @@ export const ApplicationResourceList = (props: ApplicationResourceListProps) => 
                                         <div className='columns small-2 xxxlarge-2'>
                                             {res.createdAt && (
                                                 <span>
-                                                    <Moment fromNow={true} ago={true}>
-                                                        {res.createdAt}
-                                                    </Moment>
+                                                    <FromNow date={res.createdAt} withoutSuffix={true} />
                                                     &nbsp;ago &nbsp; {format(new Date(res.createdAt), 'MM/dd/yy')}
                                                 </span>
                                             )}

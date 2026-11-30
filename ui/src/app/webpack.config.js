@@ -201,7 +201,6 @@ const config = {
                 resource.request = path.resolve(__dirname, 'shims', 'logs-viewer.tsx');
             }
         }),
-        new webpack.IgnorePlugin({resourceRegExp: /^\.\/locale$/, contextRegExp: /moment$/}),
         new CopyWebpackPlugin({
             patterns: [{
                     from: 'src/assets',

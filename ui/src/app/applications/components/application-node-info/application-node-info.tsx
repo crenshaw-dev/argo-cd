@@ -3,7 +3,7 @@ import classNames from 'classnames';
 import * as deepMerge from 'deepmerge';
 import * as React from 'react';
 
-import {ClipboardText, Cluster} from '../../../shared/components';
+import {ClipboardText, Cluster, FromNow} from '../../../shared/components';
 import {YamlEditor} from '../../../shared/components/yaml-editor/yaml-editor';
 import {DeepLinks} from '../../../shared/components/deep-links';
 import {lazyWithBoundary} from '../../../shared/components/lazy-with-boundary';
@@ -14,7 +14,6 @@ import type {ResourceTreeNode} from '../application-resource-tree/application-re
 import {ComparisonStatusIcon, formatCreationTimestamp, getAppUrl, getPodReadinessGatesState, getPodStateReason, HealthStatusIcon, nodeKey} from '../utils';
 import './application-node-info.scss';
 import {ReadinessGatesNotPassedWarning} from './readiness-gates-not-passed-warning';
-import Moment from 'react-moment';
 
 const ApplicationResourcesDiff = lazyWithBoundary(
     React.lazy(() =>
@@ -78,10 +77,7 @@ const RenderContainerState = (props: {container: any}) => {
                         <>
                             The container last terminated{' '}
                             <span className='application-node-info__container--highlight'>
-                                <Moment fromNow={true} ago={true}>
-                                    {lastState.finishedAt}
-                                </Moment>{' '}
-                                ago with exit code {lastState?.exitCode}
+                                <FromNow date={lastState.finishedAt} withoutSuffix={true} /> ago with exit code {lastState?.exitCode}
                             </span>
                         </>
                         {lastState?.reason && ' because of '}

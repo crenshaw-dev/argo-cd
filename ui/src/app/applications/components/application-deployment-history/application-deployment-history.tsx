@@ -1,6 +1,6 @@
 import {DropDownMenu, Duration} from 'argo-ui';
 import {InitiatedBy} from './initiated-by';
-import * as moment from 'moment';
+import {diffMs} from '../../../shared/time';
 import * as React from 'react';
 import {Timestamp} from '../../../shared/components';
 import * as models from '../../../shared/models';
@@ -19,8 +19,7 @@ export const ApplicationDeploymentHistory = ({
     const deployments = (app.status.history || []).slice().reverse();
     const recentDeployments = deployments.map((info, i) => {
         const nextDeployedAt = i === 0 ? null : deployments[i - 1].deployedAt;
-        const runEnd = nextDeployedAt ? moment(nextDeployedAt) : moment();
-        return {...info, nextDeployedAt, durationS: runEnd.diff(moment(info.deployedAt)) / 1000};
+        return {...info, nextDeployedAt, durationS: diffMs(nextDeployedAt || undefined, info.deployedAt) / 1000};
     });
 
     return (
@@ -37,7 +36,7 @@ export const ApplicationDeploymentHistory = ({
                             <br />
                             <i className='fa fa-hourglass-half' /> <span className='show-for-large'>Time to deploy:</span>
                             <br />
-                            {(info.deployStartedAt && <Duration durationS={moment(info.deployedAt).diff(moment(info.deployStartedAt)) / 1000} />) || 'Unknown'}
+                            {(info.deployStartedAt && <Duration durationS={diffMs(info.deployedAt, info.deployStartedAt) / 1000} />) || 'Unknown'}
                         </div>
                         <div>
                             <br />

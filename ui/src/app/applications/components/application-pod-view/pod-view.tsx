@@ -1,11 +1,10 @@
 import {DataLoader, DropDown, DropDownMenu, MenuItem, Tooltip} from 'argo-ui';
 import * as React from 'react';
 import {ReactNode, useContext} from 'react';
-import Moment from 'react-moment';
 
 import {Context, ContextApis} from '../../../shared/context';
 import {History} from 'history';
-import {EmptyState} from '../../../shared/components';
+import {EmptyState, FromNow} from '../../../shared/components';
 import {Application, ApplicationTree, HostResourceInfo, InfoItem, Node, Pod, ResourceName, ResourceNode, ResourceStatus} from '../../../shared/models';
 import {PodViewPreferences, services, ViewPreferences} from '../../../shared/services';
 
@@ -185,9 +184,7 @@ export function PodView(props: PodViewProps) {
                                                     <div className='pod-view__node__info'>
                                                         {group.createdAt ? (
                                                             <div>
-                                                                <Moment fromNow={true} ago={true}>
-                                                                    {group.createdAt}
-                                                                </Moment>
+                                                                <FromNow date={group.createdAt} withoutSuffix={true} />
                                                             </div>
                                                         ) : null}
                                                         {group.info?.map(infoItem => (

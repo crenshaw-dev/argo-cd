@@ -41,7 +41,6 @@ externals: {
   react: 'React',
   'react-dom': 'ReactDOM',
   'react/jsx-runtime': 'ReactJSXRuntime',
-  moment: 'Moment',
 }
 ```
 
@@ -74,4 +73,8 @@ extensions to consume via `externals`:
 | `react`             | `React`           |
 | `react-dom`         | `ReactDOM`        |
 | `react/jsx-runtime` | `ReactJSXRuntime` |
-| `moment`            | `Moment`          |
+
+> [!NOTE]
+> Argo CD 3.6 and earlier also exposed `moment` as `Moment`. Argo CD 3.7 removed it: an extension
+> that uses moment must bundle its own copy. See the
+> [3.6 to 3.7 upgrade notes](./3.6-3.7.md#ui-extensions-can-no-longer-use-the-hosts-moment).

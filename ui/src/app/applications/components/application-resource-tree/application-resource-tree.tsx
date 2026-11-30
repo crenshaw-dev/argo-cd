@@ -2,13 +2,12 @@ import {DropDown, Tooltip} from 'argo-ui';
 import classNames from 'classnames';
 import * as dagre from 'dagre';
 import * as React from 'react';
-import Moment from 'react-moment';
-import * as moment from 'moment';
+import {fromNow} from '../../../shared/time';
 
 import * as models from '../../../shared/models';
 import {isValidManagedByURL, MANAGED_BY_URL_INVALID_TEXT, MANAGED_BY_URL_INVALID_COLOR} from '../../../shared/utils';
 
-import {EmptyState} from '../../../shared/components';
+import {EmptyState, FromNow, LocalTime} from '../../../shared/components';
 import {AppContext, Consumer} from '../../../shared/context';
 import {ApplicationURLs} from '../application-urls';
 import {ResourceIcon} from '../resource-icon';
@@ -620,9 +619,7 @@ function renderPodGroup(
                 </div>
                 <div className='application-resource-tree__node-labels'>
                     {node.createdAt || rootNode ? (
-                        <Moment className='application-resource-tree__node-label' fromNow={true} ago={true}>
-                            {node.createdAt || props.app.metadata.creationTimestamp}
-                        </Moment>
+                        <FromNow className='application-resource-tree__node-label' date={node.createdAt || props.app.metadata.creationTimestamp} withoutSuffix={true} />
                     ) : null}
                     {(node.info || [])
                         .filter(tag => !tag.name.includes('Node'))
@@ -726,10 +723,8 @@ function renderPodGroupByStatus(props: ApplicationResourceTreeProps, node: any, 
                                                 {pod.createdAt && (
                                                     <span>
                                                         <span>Created: </span>
-                                                        <Moment fromNow={true} ago={true}>
-                                                            {pod.createdAt}
-                                                        </Moment>
-                                                        <span> ago ({<Moment local={true}>{pod.createdAt}</Moment>})</span>
+                                                        <FromNow date={pod.createdAt} withoutSuffix={true} />
+                                                        <span> ago ({<LocalTime date={pod.createdAt} />})</span>
                                                     </span>
                                                 )}
                                             </div>
@@ -992,10 +987,8 @@ function renderResourceNode(
                     </Consumer>
                 )}
                 {node.createdAt || rootNode ? (
-                    <span title={`${node.kind} was created ${moment(node.createdAt || props.app.metadata.creationTimestamp).fromNow()}`}>
-                        <Moment className='application-resource-tree__node-label' fromNow={true} ago={true}>
-                            {node.createdAt || props.app.metadata.creationTimestamp}
-                        </Moment>
+                    <span title={`${node.kind} was created ${fromNow(node.createdAt || props.app.metadata.creationTimestamp)}`}>
+                        <FromNow className='application-resource-tree__node-label' date={node.createdAt || props.app.metadata.creationTimestamp} withoutSuffix={true} />
                     </span>
                 ) : null}
                 {(node.info || [])

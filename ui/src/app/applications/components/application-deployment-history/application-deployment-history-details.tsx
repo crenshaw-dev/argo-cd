@@ -1,4 +1,4 @@
-import * as moment from 'moment';
+import {diffMs} from '../../../shared/time';
 import * as React from 'react';
 import classNames from 'classnames';
 import * as models from '../../../shared/models';
@@ -20,8 +20,7 @@ export const ApplicationDeploymentHistoryDetails = ({app, info, index}: props) =
     const deployments = (app.status.history || []).slice().reverse();
     const recentDeployments = deployments.map((info, i) => {
         const nextDeployedAt = i === 0 ? null : deployments[i - 1].deployedAt;
-        const runEnd = nextDeployedAt ? moment(nextDeployedAt) : moment();
-        return {...info, nextDeployedAt, durationMs: runEnd.diff(moment(info.deployedAt)) / 1000};
+        return {...info, nextDeployedAt, durationMs: diffMs(nextDeployedAt || undefined, info.deployedAt) / 1000};
     });
 
     const [showParameterDetails, setShowParameterDetails] = React.useState(Boolean);

@@ -1,5 +1,5 @@
 import {Duration, Ticker} from 'argo-ui';
-import * as moment from 'moment';
+import {diffMs} from '../../../shared/time';
 import * as React from 'react';
 
 import {Revision, Timestamp} from '../../../shared/components';
@@ -20,18 +20,7 @@ export const ApplicationHydrateOperationState: React.FunctionComponent<Props> = 
         {title: 'STARTED AT', value: <Timestamp date={hydrateOperationState.startedAt} />},
         {
             title: 'DURATION',
-            value: (
-                <Ticker>
-                    {time => (
-                        <Duration
-                            durationS={
-                                ((hydrateOperationState.finishedAt && moment(hydrateOperationState.finishedAt)) || moment(time)).diff(moment(hydrateOperationState.startedAt)) /
-                                1000
-                            }
-                        />
-                    )}
-                </Ticker>
-            )
+            value: <Ticker>{time => <Duration durationS={diffMs(hydrateOperationState.finishedAt || time, hydrateOperationState.startedAt) / 1000} />}</Ticker>
         }
     ];
 

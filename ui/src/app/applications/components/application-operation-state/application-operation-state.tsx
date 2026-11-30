@@ -1,5 +1,5 @@
 import {Checkbox, DropDown, Duration, NotificationType, Ticker, HelpIcon, Tooltip} from 'argo-ui';
-import * as moment from 'moment';
+import {diffMs} from '../../../shared/time';
 import * as React from 'react';
 
 import {ErrorNotification, Revision, Timestamp} from '../../../shared/components';
@@ -79,13 +79,7 @@ export const ApplicationOperationState: React.FC<Props> = ({application, operati
         {title: 'STARTED AT', value: <Timestamp date={operationState.startedAt} />},
         {
             title: 'DURATION',
-            value: (
-                <Ticker>
-                    {time => (
-                        <Duration durationS={((operationState.finishedAt && moment(operationState.finishedAt)) || moment(time)).diff(moment(operationState.startedAt)) / 1000} />
-                    )}
-                </Ticker>
-            )
+            value: <Ticker>{time => <Duration durationS={diffMs(operationState.finishedAt || time, operationState.startedAt) / 1000} />}</Ticker>
         }
     ];
 

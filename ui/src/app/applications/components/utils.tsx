@@ -3,7 +3,7 @@ import {ActionButton} from 'argo-ui/v2';
 import classNames from 'classnames';
 import * as React from 'react';
 import {ReactForm, FormApi, Text} from 'argo-ui';
-import * as moment from 'moment';
+import {diffMs, formatDateTime, fromNow} from '../../shared/time';
 import {BehaviorSubject, combineLatest, concat, from, fromEvent, Observable, Observer, Subscription} from 'rxjs';
 import {debounceTime, map} from 'rxjs/operators';
 import {AppContext, Context, ContextApis} from '../../shared/context';
@@ -1667,9 +1667,10 @@ export function getContainerName(pod: any, containerIndex: number | null): strin
 }
 
 export function isYoungerThanXMinutes(pod: any, x: number): boolean {
-    const createdAt = moment(pod.createdAt, 'YYYY-MM-DDTHH:mm:ssZ');
-    const xMinutesAgo = moment().subtract(x, 'minutes');
-    return createdAt.isAfter(xMinutesAgo);
+    if (!pod.createdAt) {
+        return false;
+    }
+    return diffMs(pod.createdAt, undefined) > -x * 60_000;
 }
 
 export const BASE_COLORS = [
@@ -1764,12 +1765,12 @@ export function toggleFavorite(favorites: string[], app: appModels.AbstractAppli
 }
 
 export function formatCreationTimestamp(creationTimestamp: string) {
-    const createdAt = moment.utc(creationTimestamp).local().format('MM/DD/YYYY HH:mm:ss');
-    const fromNow = moment.utc(creationTimestamp).local().fromNow();
+    const createdAt = formatDateTime(creationTimestamp);
+    const relative = fromNow(creationTimestamp);
     return (
         <span>
             {createdAt}
-            <i style={{padding: '2px'}} /> ({fromNow})
+            <i style={{padding: '2px'}} /> ({relative})
         </span>
     );
 }

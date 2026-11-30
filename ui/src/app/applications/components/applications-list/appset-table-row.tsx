@@ -1,13 +1,12 @@
 import {Tooltip} from 'argo-ui';
 import * as React from 'react';
-import Moment from 'react-moment';
 import {AuthSettingsCtx, ContextApis} from '../../../shared/context';
 import * as models from '../../../shared/models';
 import * as AppUtils from '../utils';
 import {getAppSetHealthStatus} from '../utils';
 import {services} from '../../../shared/services';
 import {ViewPreferences} from '../../../shared/services';
-import {CellLink} from '../../../shared/components';
+import {CellLink, FromNow} from '../../../shared/components';
 
 export interface AppSetTableRowProps {
     appSet: models.ApplicationSet;
@@ -73,9 +72,7 @@ export const AppSetTableRow = ({appSet, selected, pref, ctx}: AppSetTableRowProp
                                             <>
                                                 {appSetDisplayName}
                                                 <br />
-                                                <Moment fromNow={true} ago={true}>
-                                                    {appSet.metadata.creationTimestamp}
-                                                </Moment>
+                                                <FromNow date={appSet.metadata.creationTimestamp} withoutSuffix={true} />
                                             </>
                                         }>
                                         <a className='applications-list__table-row-name' href={appSetLink.href} onClick={appSetLink.onClick} tabIndex={-1}>

@@ -1,5 +1,5 @@
 import classNames from 'classnames';
-import * as moment from 'moment';
+import {diffMs} from '../../../shared/time';
 import {useQuery} from '@tanstack/react-query';
 import * as React from 'react';
 import {FieldApi, FormFieldHOC as ReactFormField, Text} from 'argo-ui';
@@ -15,7 +15,7 @@ import {loadFailed, loading} from '../../../shared/query-client';
 import {formatClusterQueryParam} from '../../../shared/utils';
 
 function isRefreshRequested(cluster: Cluster): boolean {
-    return cluster.info.connectionState.attemptedAt && cluster.refreshRequestedAt && moment(cluster.info.connectionState.attemptedAt).isBefore(moment(cluster.refreshRequestedAt));
+    return cluster.info.connectionState.attemptedAt && cluster.refreshRequestedAt && diffMs(cluster.info.connectionState.attemptedAt, cluster.refreshRequestedAt) < 0;
 }
 
 export const NamespacesEditor = ReactFormField((props: {fieldApi: FieldApi; className: string}) => {
@@ -141,7 +141,7 @@ export const ClusterDetails = (props: RouteComponentProps<{server: string}> & {o
                                         if (!cluster.info.connectionState.attemptedAt) {
                                             return <span>Never (next refresh in few seconds)</span>;
                                         }
-                                        const secondsBeforeRefresh = Math.round(Math.max(10 - moment(now).diff(moment(cluster.info.connectionState.attemptedAt)) / 1000, 1));
+                                        const secondsBeforeRefresh = Math.round(Math.max(10 - diffMs(now, cluster.info.connectionState.attemptedAt) / 1000, 1));
                                         return (
                                             <React.Fragment>
                                                 <Timestamp date={cluster.info.connectionState.attemptedAt} /> (next refresh in {secondsBeforeRefresh} seconds)

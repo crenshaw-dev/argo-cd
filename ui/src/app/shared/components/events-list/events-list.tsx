@@ -1,4 +1,4 @@
-import * as moment from 'moment';
+import {calendar, diffMs} from '../../time';
 import * as React from 'react';
 import {ago} from 'argo-ui/v2';
 
@@ -8,17 +8,17 @@ require('./events-list.scss');
 
 function timestampSort(first: models.Event, second: models.Event): number {
     if (first.lastTimestamp && !second.lastTimestamp) {
-        return moment(second.eventTime).diff(first.lastTimestamp);
+        return diffMs(second.eventTime, first.lastTimestamp);
     } else if (!first.lastTimestamp && second.lastTimestamp) {
-        return moment(second.lastTimestamp).diff(first.eventTime);
+        return diffMs(second.lastTimestamp, first.eventTime);
     } else if (!first.lastTimestamp && !second.lastTimestamp) {
-        return moment(second.eventTime).diff(first.eventTime);
+        return diffMs(second.eventTime, first.eventTime);
     }
-    return moment(second.lastTimestamp).diff(first.lastTimestamp);
+    return diffMs(second.lastTimestamp, first.lastTimestamp);
 }
 
 function getTimeElements(timestamp: string) {
-    const readableFormat = (d: Date) => moment(d).calendar();
+    const readableFormat = (d: Date) => calendar(d);
     const dateOfEvent = new Date(timestamp);
     return (
         <>

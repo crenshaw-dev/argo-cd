@@ -1,7 +1,7 @@
 import * as React from 'react';
-import Moment from 'react-moment';
 import {Pod, ResourceName} from '../../../shared/models';
 import {isYoungerThanXMinutes, formatResourceInfo} from '../utils';
+import {FromNow} from '../../../shared/components';
 
 export const PodTooltip = (props: {pod: Pod}) => {
     const pod = props.pod;
@@ -52,9 +52,7 @@ export const PodTooltip = (props: {pod: Pod}) => {
                         <span>Created: </span>
                     </div>
                     <div className='columns small-6'>
-                        <Moment fromNow={true} ago={true}>
-                            {pod.createdAt}
-                        </Moment>
+                        <FromNow date={pod.createdAt} withoutSuffix={true} />
                         <span> ago</span>
                     </div>
                     {isYoungerThanXMinutes(pod, 30) && (
