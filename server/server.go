@@ -33,7 +33,6 @@ import (
 	golang_proto "github.com/golang/protobuf/proto" //nolint:staticcheck
 	"github.com/gorilla/handlers"
 	grpc_prometheus "github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus"
-	"github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors"
 	grpc_auth "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/auth"
 	"github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/logging"
 	"github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/recovery"
@@ -932,28 +931,6 @@ func (server *ArgoCDServer) newGRPCServer(prometheusRegistry *prometheus.Registr
 			},
 		),
 	}
-	sensitiveMethods := map[string]bool{
-		"/cluster.ClusterService/Create":                               true,
-		"/cluster.ClusterService/Update":                               true,
-		"/session.SessionService/Create":                               true,
-		"/account.AccountService/UpdatePassword":                       true,
-		"/gpgkey.GPGKeyService/CreateGnuPGPublicKey":                   true,
-		"/repository.RepositoryService/Create":                         true,
-		"/repository.RepositoryService/Update":                         true,
-		"/repository.RepositoryService/CreateRepository":               true,
-		"/repository.RepositoryService/UpdateRepository":               true,
-		"/repository.RepositoryService/ValidateAccess":                 true,
-		"/repocreds.RepoCredsService/CreateRepositoryCredentials":      true,
-		"/repocreds.RepoCredsService/UpdateRepositoryCredentials":      true,
-		"/repository.RepositoryService/CreateWriteRepository":          true,
-		"/repository.RepositoryService/UpdateWriteRepository":          true,
-		"/repository.RepositoryService/ValidateWriteAccess":            true,
-		"/repocreds.RepoCredsService/CreateWriteRepositoryCredentials": true,
-		"/repocreds.RepoCredsService/UpdateWriteRepositoryCredentials": true,
-		"/application.ApplicationService/PatchResource":                true,
-		// Remove from logs both because the contents are sensitive and because they may be very large.
-		"/application.ApplicationService/GetManifestsWithFiles": true,
-	}
 	// NOTE: notice we do not configure the gRPC server here with TLS (e.g. grpc.Creds(creds))
 	// This is because TLS handshaking occurs in cmux handling
 	sOpts = append(sOpts, grpc.ChainStreamInterceptor(
@@ -961,9 +938,7 @@ func (server *ArgoCDServer) newGRPCServer(prometheusRegistry *prometheus.Registr
 		serverMetrics.StreamServerInterceptor(),
 		grpc_auth.StreamServerInterceptor(server.Authenticate),
 		grpc_util.UserAgentStreamServerInterceptor(common.ArgoCDUserAgentName, clientConstraint),
-		grpc_util.PayloadStreamServerInterceptor(server.log, true, func(_ context.Context, c interceptors.CallMeta) bool {
-			return !sensitiveMethods[c.FullMethod()]
-		}),
+		grpc_util.PayloadStreamServerInterceptor(server.log, true, restrictedPayloadLogging()),
 		grpc_util.ErrorCodeK8sStreamServerInterceptor(),
 		grpc_util.ErrorCodeGitStreamServerInterceptor(),
 		recovery.StreamServerInterceptor(recovery.WithRecoveryHandler(grpc_util.LoggerRecoveryHandler(server.log))),
@@ -974,9 +949,7 @@ func (server *ArgoCDServer) newGRPCServer(prometheusRegistry *prometheus.Registr
 		serverMetrics.UnaryServerInterceptor(),
 		grpc_auth.UnaryServerInterceptor(server.Authenticate),
 		grpc_util.UserAgentUnaryServerInterceptor(common.ArgoCDUserAgentName, clientConstraint),
-		grpc_util.PayloadUnaryServerInterceptor(server.log, true, func(_ context.Context, c interceptors.CallMeta) bool {
-			return !sensitiveMethods[c.FullMethod()]
-		}),
+		grpc_util.PayloadUnaryServerInterceptor(server.log, true, restrictedPayloadLogging()),
 		grpc_util.ErrorCodeK8sUnaryServerInterceptor(),
 		grpc_util.ErrorCodeGitUnaryServerInterceptor(),
 		recovery.UnaryServerInterceptor(recovery.WithRecoveryHandler(grpc_util.LoggerRecoveryHandler(server.log))),
@@ -1005,6 +978,35 @@ func (server *ArgoCDServer) newGRPCServer(prometheusRegistry *prometheus.Registr
 	serverMetrics.InitializeMetrics(grpcS)
 	errorsutil.CheckError(server.serviceSet.ProjectService.NormalizeProjs())
 	return grpcS, server.serviceSet.AppResourceTreeFn
+}
+
+// For these methods only the listed top-level request fields are logged, because the request can
+// hold credentials or other sensitive data. Nested messages are kept or dropped whole, never
+// partially. A method with no fields listed is still logged, without its content.
+func restrictedPayloadLogging() map[string]grpc_util.LoggedFields {
+	return map[string]grpc_util.LoggedFields{
+		"/cluster.ClusterService/Create":                               grpc_util.AllowFields(&clusterpkg.ClusterCreateRequest{}, "upsert"),
+		"/cluster.ClusterService/Update":                               grpc_util.AllowFields(&clusterpkg.ClusterUpdateRequest{}, "updatedFields", "id"),
+		"/session.SessionService/Create":                               grpc_util.AllowFields(&sessionpkg.SessionCreateRequest{}, "username"),
+		"/account.AccountService/UpdatePassword":                       grpc_util.AllowFields(&accountpkg.UpdatePasswordRequest{}, "name"),
+		"/gpgkey.GPGKeyService/CreateGnuPGPublicKey":                   grpc_util.AllowFields(&gpgkeypkg.GnuPGPublicKeyCreateRequest{}, "upsert"),
+		"/repository.RepositoryService/Create":                         grpc_util.AllowFields(&repositorypkg.RepoCreateRequest{}, "upsert", "credsOnly"),
+		"/repository.RepositoryService/Update":                         {},
+		"/repository.RepositoryService/CreateRepository":               grpc_util.AllowFields(&repositorypkg.RepoCreateRequest{}, "upsert", "credsOnly"),
+		"/repository.RepositoryService/UpdateRepository":               {},
+		"/repository.RepositoryService/ValidateAccess":                 grpc_util.AllowFields(&repositorypkg.RepoAccessQuery{}, "type", "name", "project"),
+		"/repocreds.RepoCredsService/CreateRepositoryCredentials":      grpc_util.AllowFields(&repocredspkg.RepoCredsCreateRequest{}, "upsert"),
+		"/repocreds.RepoCredsService/UpdateRepositoryCredentials":      {},
+		"/repository.RepositoryService/CreateWriteRepository":          grpc_util.AllowFields(&repositorypkg.RepoCreateRequest{}, "upsert", "credsOnly"),
+		"/repository.RepositoryService/UpdateWriteRepository":          {},
+		"/repository.RepositoryService/ValidateWriteAccess":            grpc_util.AllowFields(&repositorypkg.RepoAccessQuery{}, "type", "name", "project"),
+		"/repocreds.RepoCredsService/CreateWriteRepositoryCredentials": grpc_util.AllowFields(&repocredspkg.RepoCredsCreateRequest{}, "upsert"),
+		"/repocreds.RepoCredsService/UpdateWriteRepositoryCredentials": {},
+		"/application.ApplicationService/PatchResource": grpc_util.AllowFields(&applicationpkg.ApplicationResourcePatchRequest{},
+			"name", "appNamespace", "project", "namespace", "resourceName", "group", "version", "kind", "patchType"),
+		// The file chunks are both sensitive and potentially very large.
+		"/application.ApplicationService/GetManifestsWithFiles": {},
+	}
 }
 
 type ArgoCDServiceSet struct {
