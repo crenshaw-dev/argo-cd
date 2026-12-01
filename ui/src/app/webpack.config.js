@@ -228,7 +228,29 @@ const config = {
         }),
         new MonacoWebpackPlugin({
             // https://github.com/microsoft/monaco-editor-webpack-plugin#options
-            languages: ['yaml', 'json']
+            // These only apply because monaco-editor.tsx imports monaco-editor/esm/vs/editor/editor.api:
+            // importing 'monaco-editor' itself pulls in every language and feature regardless.
+            languages: ['yaml', 'json'],
+            // Features that do nothing for YAML or JSON without a language server. Monaco keeps a feature
+            // that a kept one depends on (codeAction, gotoSymbol), so not every entry removes code.
+            features: [
+                '!codeAction',
+                '!codelens',
+                '!colorPicker',
+                '!documentSymbols',
+                '!gotoSymbol',
+                '!iPadShowKeyboard',
+                '!inlayHints',
+                '!inlineCompletions',
+                '!inspectTokens',
+                '!linkedEditing',
+                '!parameterHints',
+                '!quickOutline',
+                '!referenceSearch',
+                '!rename',
+                '!toggleHighContrast',
+                '!viewportSemanticTokens'
+            ]
         }),
         codecovWebpackPlugin({
             enableBundleAnalysis: process.env.CODECOV_TOKEN !== undefined,

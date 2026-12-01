@@ -25,7 +25,9 @@ function heightForLineCount(lineCount: number, minHeight?: number) {
 }
 
 const MonacoEditorLazy = React.lazy(() =>
-    import('monaco-editor').then(monaco => {
+    // editor.api, not 'monaco-editor': the latter bundles every language and editor feature, while this
+    // entry point lets MonacoWebpackPlugin (webpack.config.js) include only YAML, JSON and the features we use.
+    import('monaco-editor/esm/vs/editor/editor.api').then(monaco => {
         const Component = (props: MonacoProps) => {
             const [height, setHeight] = React.useState(0);
             const [theme, setTheme] = React.useState('dark');
