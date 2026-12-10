@@ -569,3 +569,56 @@ func TestLoadPolicyLine(t *testing.T) {
 		require.Error(t, loadPolicyLine(policy, model))
 	})
 }
+
+// TestUnreferencedSubject checks that subjects no policy line names are denied without a policy scan,
+// with the same decisions as before for every kind of subject.
+func TestUnreferencedSubject(t *testing.T) {
+	kubeclientset := fake.NewClientset()
+	enf := NewEnforcer(kubeclientset, fakeNamespace, fakeConfigMapName, nil)
+	require.NoError(t, enf.SetBuiltinPolicy(assets.BuiltinPolicyCSV))
+	require.NoError(t, enf.syncUpdate(fakeConfigMap(), noOpUpdate))
+	require.NoError(t, enf.SetUserPolicy(strings.Join([]string{
+		"p, alice, applications, get, foo/*, allow",
+		"p, role:dev, applications, *, foo/*, allow",
+		"p, role:dev, applications, delete, foo/locked, deny",
+		"g, team-a, role:dev",
+		"g, nested, team-a",
+	}, "\n")))
+
+	bound, ok := enf.getCasbinEnforcer("", "").(*subjectFilteredEnforcer)
+	require.True(t, ok)
+	for _, s := range []string{"alice", "role:dev", "team-a", "nested", "admin", "role:readonly"} {
+		assert.Contains(t, bound.subjects, s)
+	}
+	assert.NotContains(t, bound.subjects, "mallory")
+
+	assert.True(t, enf.Enforce("alice", "applications", "get", "foo/bar"))
+	assert.True(t, enf.Enforce("team-a", "applications", "sync", "foo/bar"))
+	assert.True(t, enf.Enforce("nested", "applications", "sync", "foo/bar"))
+	assert.False(t, enf.Enforce("team-a", "applications", "delete", "foo/locked"))
+	assert.False(t, enf.Enforce("mallory", "applications", "get", "foo/bar"))
+	assert.False(t, enf.Enforce("", "applications", "get", "foo/bar"))
+
+	// A project role adds subjects that only that project's enforcer knows.
+	projPolicy := "p, proj:foo:ci, applications, get, foo/*, allow\ng, ci-group, proj:foo:ci"
+	assert.True(t, enf.EnforceRuntimePolicy("foo", projPolicy, "ci-group", "applications", "get", "foo/bar"))
+	assert.False(t, enf.Enforce("ci-group", "applications", "get", "foo/bar"))
+
+	// With enforcement disabled every request is allowed, including unreferenced subjects.
+	enf.EnableEnforce(false)
+	assert.True(t, enf.Enforce("mallory", "applications", "get", "foo/bar"))
+}
+
+// TestRoleLessProjectSharesGlobalEnforcer checks that a project without roles reuses the global
+// enforcer, and a project with roles gets its own.
+func TestRoleLessProjectSharesGlobalEnforcer(t *testing.T) {
+	kubeclientset := fake.NewClientset()
+	enf := NewEnforcer(kubeclientset, fakeNamespace, fakeConfigMapName, nil)
+	require.NoError(t, enf.syncUpdate(fakeConfigMap(), noOpUpdate))
+	global := enf.getCasbinEnforcer("", "")
+	assert.Same(t, global, enf.getCasbinEnforcer("foo", ""))
+	assert.Same(t, global, enf.getCasbinEnforcer("bar", ""))
+	withRoles := enf.getCasbinEnforcer("foo", "p, proj:foo:ci, applications, get, foo/*, allow")
+	assert.NotSame(t, global, withRoles)
+	assert.Same(t, global, enf.getCasbinEnforcer("bar", ""))
+}

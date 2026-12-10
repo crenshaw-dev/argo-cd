@@ -145,6 +145,53 @@ type cachedEnforcer struct {
 	policy   string
 }
 
+// subjectFilteredEnforcer wraps a Casbin enforcer with the set of subjects named by a 'p' line or on
+// the left of a 'g' line. Argo CD registers no matching function for subjects, so the matcher's
+// g(r.sub, p.sub) only holds when r.sub is one of them; for any other subject no line can match and
+// Enforce returns false without a full policy scan.
+type subjectFilteredEnforcer struct {
+	CasbinEnforcer
+	subjects map[string]struct{}
+}
+
+// Enforce returns false at once for a request subject that no policy line names; otherwise it delegates.
+func (f *subjectFilteredEnforcer) Enforce(rvals ...any) (bool, error) {
+	if len(rvals) > 0 {
+		if sub, ok := rvals[0].(string); ok {
+			if _, found := f.subjects[sub]; !found {
+				return false, nil
+			}
+		}
+	}
+	return f.CasbinEnforcer.Enforce(rvals...)
+}
+
+// policySubjects returns the subjects of all 'p' lines and the left side of all 'g' lines, or nil if
+// the enforcer cannot list its policy.
+func policySubjects(enf CasbinEnforcer) map[string]struct{} {
+	lister, ok := enf.(interface{ GetPolicy() ([][]string, error) })
+	if !ok {
+		return nil
+	}
+	policies, err := lister.GetPolicy()
+	if err != nil {
+		return nil
+	}
+	groupings, err := enf.GetGroupingPolicy()
+	if err != nil {
+		return nil
+	}
+	subjects := make(map[string]struct{}, len(policies)+len(groupings))
+	for _, rules := range [][][]string{policies, groupings} {
+		for _, rule := range rules {
+			if len(rule) > 0 {
+				subjects[rule[0]] = struct{}{}
+			}
+		}
+	}
+	return subjects
+}
+
 func (e *Enforcer) invalidateCache(actions ...func()) {
 	e.lock.Lock()
 	defer e.lock.Unlock()
@@ -167,6 +214,11 @@ func (e *Enforcer) getCasbinEnforcer(project string, policy string) CasbinEnforc
 func (e *Enforcer) tryGetCasbinEnforcer(project string, policy string) (CasbinEnforcer, error) {
 	e.lock.Lock()
 	defer e.lock.Unlock()
+	// A project without roles adds nothing to the global policy, so it shares the global enforcer
+	// instead of building and caching an identical one.
+	if policy == "" {
+		project = ""
+	}
 	var cached *cachedEnforcer
 	val, ok := e.enforcerCache.Get(project)
 	if ok {
@@ -200,6 +252,11 @@ func (e *Enforcer) tryGetCasbinEnforcer(project string, policy string) (CasbinEn
 	enforcer.AddFunction("globOrRegexMatch", matchFunc)
 	enforcer.EnableLog(e.enableLog)
 	enforcer.EnableEnforce(e.enabled)
+	if e.enabled {
+		if subjects := policySubjects(enforcer); subjects != nil {
+			enforcer = &subjectFilteredEnforcer{CasbinEnforcer: enforcer, subjects: subjects}
+		}
+	}
 	e.enforcerCache.SetDefault(project, &cachedEnforcer{enforcer: enforcer, policy: policy})
 	return enforcer, nil
 }
